@@ -1,6 +1,0 @@
-[console_scripts]
-codesearch = codesearch.cli:main
-codesearch-api = codesearch.api_server:main
-codesearch-index = codesearch.code_indexer:main
-codesearch-mcp = codesearch.mcp_server:main
-embed = codesearch.embed_cli:main
