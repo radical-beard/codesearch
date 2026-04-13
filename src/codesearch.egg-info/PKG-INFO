@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: codesearch
+Version: 0.1.0
+Summary: Semantic code search with opt-in directory indexing via pgvector and Ollama
+Requires-Python: >=3.11
+Requires-Dist: psycopg[binary]>=3.1
+Requires-Dist: requests>=2.31
+Requires-Dist: click>=8.0
+Requires-Dist: pathspec>=0.12
+Requires-Dist: flask>=3.0
