@@ -37,6 +37,14 @@ log = logging.getLogger(__name__)
 app = Flask(__name__)
 
 
+def _bounded_int(value, *, default: int, minimum: int, maximum: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        parsed = default
+    return max(minimum, min(maximum, parsed))
+
+
 # ---------------------------------------------------------------------------
 # Embeddings
 # ---------------------------------------------------------------------------
@@ -142,7 +150,7 @@ def code_graph_search():
         return jsonify({"error": "missing 'query' field"}), 400
 
     limit = data.get("limit", 10)
-    hops = data.get("hops", 1)
+    hops = _bounded_int(data.get("hops", 1), default=1, minimum=1, maximum=5)
     filters = {}
     for key in ("repo", "language"):
         if data.get(key):
