@@ -164,6 +164,27 @@ def _update_file_graph(conn, repo: str, rel_path: str, content: str, root: str, 
             pass
 
 
+def _delete_file_index(conn, repo: str, rel_path: str):
+    """Remove all indexed state for a file that is no longer indexable."""
+    if _graph_available:
+        try:
+            from .graph_db import delete_file_graph
+
+            delete_file_graph(conn, repo, rel_path)
+        except Exception as e:
+            log.debug("Graph delete failed for %s: %s", rel_path, e)
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM code_chunks WHERE repo = %s AND path = %s",
+            (repo, rel_path),
+        )
+
+
 # ---------------------------------------------------------------------------
 # Indexing
 # ---------------------------------------------------------------------------
@@ -175,12 +196,19 @@ def index_file(conn, repo: str, file_path: Path, root: Path):
         content = file_path.read_text(errors="replace")
     except (OSError, PermissionError):
         log.warning("Cannot read %s", file_path)
+        _delete_file_index(conn, repo, rel_path)
+        conn.commit()
         return 0
 
     if not content.strip():
+        _delete_file_index(conn, repo, rel_path)
+        conn.commit()
         return 0
 
     chunks = _chunk_file(content, file_path)
+
+    _delete_file_index(conn, repo, rel_path)
+    conn.commit()
 
     texts = [c["content"] for c in chunks]
     try:
@@ -190,10 +218,6 @@ def index_file(conn, repo: str, file_path: Path, root: Path):
         return 0
 
     with conn.cursor() as cur:
-        cur.execute(
-            "DELETE FROM code_chunks WHERE repo = %s AND path = %s",
-            (repo, rel_path),
-        )
         for chunk, emb in zip(chunks, embeddings):
             cur.execute(
                 """INSERT INTO code_chunks (repo, path, chunk_index, content_hash, content, language, embedding)
@@ -276,16 +300,8 @@ def index_project(
         for stale_key in list(manifest.keys()):
             if stale_key not in current_files:
                 del manifest[stale_key]
-                if _graph_available:
-                    try:
-                        from .graph_db import delete_file_graph
-                        delete_file_graph(conn, project_name, stale_key)
-                        conn.commit()
-                    except Exception:
-                        try:
-                            conn.rollback()
-                        except Exception:
-                            pass
+                _delete_file_index(conn, project_name, stale_key)
+                conn.commit()
 
     _save_code_manifest(project_name, manifest)
     conn.close()

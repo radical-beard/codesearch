@@ -142,6 +142,11 @@ def get_file_importers(conn: psycopg.Connection, repo: str, path: str) -> list[s
 
 def get_neighbors(conn: psycopg.Connection, repo: str, path: str, hops: int = 1) -> list[str]:
     """Get all file paths within N hops via IMPORTS edges (both directions)."""
+    try:
+        hops = int(hops)
+    except (TypeError, ValueError):
+        hops = 1
+    hops = max(1, min(5, hops))
     r, p = _cypher_literal(repo), _cypher_literal(path)
     rows = cypher_query(
         conn,
